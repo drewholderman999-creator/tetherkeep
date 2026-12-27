@@ -1,0 +1,53 @@
+<!doctype html><meta charset=utf8><title>Tetherkeep tests</title><body style="font:14px monospace"><pre id=o></pre>
+<script src="../engine.js"></script><script>
+/* Rule checks, then whole made-up seasons for different goals. Prints ALL PASS or the failures. */
+var E=TKEngine,out=[],fails=0;
+function eq(n,a,b){var ok=JSON.stringify(a)===JSON.stringify(b);if(!ok)fails++;out.push((ok?"ok   ":"FAIL ")+n+(ok?"":"  got "+JSON.stringify(a)+" want "+JSON.stringify(b)))}
+function P(a,b,c,d){return {lift:a,cardio:b,rest:c,food:d}}
+var M="2027-01-04",k=function(i){return E.addDays(M,i)};
+/* every plan size: goals match the plan, there is always a free day, and doing the plan scores 100 */
+for(var L=1;L<=5;L++)for(var C=1;C<=4;C++){
+  var plan=E.suggestPlan(L,C),g=E.goalsFrom(plan),log={},easy=4;
+  for(var i=0;i<7;i++){var d=E.DAY_KEYS[i],w={};plan[d].forEach(function(n){w[n]="done"});log[k(i)]={w:w,sleep:i<5,f1:i<5,f2:i>1,easy:i<4};if(!plan[d].length)log[k(i)].rest=true}
+  var s=E.scoreWeek(M,{log:log,plan:plan});
+  eq("plan "+L+"+"+C,[g.lifts,g.sessions,g.restDays>0,s.lift,s.cardio,s.rest,s.food],[L,C,true,100,100,100,100]);
+}
+var plan=E.suggestPlan(3,2);
+function W(o){return E.scoreWeek(M,{log:o,plan:plan})}
+var x={};for(i=0;i<7;i++)x[k(i)]={w:{"Full body":"done","Walk":"done","Run":"done"},easy:true,sleep:true,f1:true,f2:true,rest:true};
+var o=W(x);eq("extra work is capped, and training every day costs the rest day",[o.lift,o.cardio,o.rest,o.food],[100,100,70,100]);
+x={};x[k(0)]={w:{"Full body":"pain"}};eq("stopped for pain counts in full",W(x).lift,33);
+x={};x[k(0)]={w:{"Full body":"skipped"}};eq("a skip scores nothing but logs the day",[W(x).lift,E.dayFacts(k(0),{log:x}).logged],[0,true]);
+eq("an empty day isn't logged",E.dayFacts(k(0),{log:{"2027-01-04":{w:{}}}}).logged,false);
+eq("XP table",[P(100,0,0,100),P(50,50,50,50),P(75,75,75,75),P(100,100,100,100)].map(E.weekXp),[200,300,450,600]);
+var se={n:1,start:"2027-01-04"};
+eq("phases",[E.phaseOn("2027-01-03",se,"2026-12-30").id,E.phaseOn("2027-01-04",se,"2026-12-30").id,E.phaseOn("2027-03-01",se,"2026-12-30").id],["practice","season","season"]);
+eq("Monday keeps last week open",E.openWeeks("2027-01-11",E.phaseOn("2027-01-11",se,"2026-12-30")),["2027-01-04","2027-01-11"]);
+eq("the first Monday doesn't reach into practice",E.openWeeks("2027-01-04",E.phaseOn("2027-01-04",se,"2026-12-30")),["2027-01-04"]);
+var D={log:{},plan:{mon:["Push"],tue:["Pull"],wed:[],thu:["Legs"],fri:[],sat:["Walk"],sun:[]}};
+eq("Shade after two missed sessions",E.shade("2027-01-06",D,M,null),{since:"2027-01-05",weakened:false});
+eq("rest days don't summon it",E.shade("2027-01-05",D,M,null),null);
+D.log["2027-01-07"]={w:{Legs:"done"}};eq("a session weakens it",E.shade("2027-01-08",D,M,null),{since:"2027-01-05",weakened:true});
+eq("beaten stays beaten",E.shade("2027-01-08",D,M,"2027-01-07"),null);
+
+/* A season, day by day: a player with the given chance of doing each thing fights when they can. */
+function season(L,C,p,seed,skip){
+  var r=function(){seed=(seed*16807)%2147483647;return seed/2147483647},plan=E.suggestPlan(L,C),log={},frozen=[],tok=1,zi=0,at=0,bosses=0,zones=E.ZONES.slice(1),wins=0,fights=0;
+  for(var d=0;d<28;d++){
+    var key=k(d),dk=E.DAY_KEYS[d%7],w={};plan[dk].forEach(function(n){var on=r()<p&&skip!==E.kind(n);w[n]=on?"done":"skipped"});
+    log[key]={w:w,easy:skip!=="cardio"&&r()<p*.7,sleep:skip!=="rest"&&r()<p,f1:skip!=="food"&&r()<p,f2:skip!=="food"&&r()<p};if(!plan[dk].length&&skip!=="rest")log[key].rest=r()<p;
+    tok=Math.min(5,tok+1);
+    var wk=k(d-d%7),now=E.scoreWeek(wk,{log:log,plan:plan}),pr=E.progress(frozen.concat([now])),H=E.heroFrom(pr.stats,pr.level);
+    while(tok>0&&bosses<4){var z=zones[bosses],boss=at>=z.nodes.length;if(boss&&pr.keys-bosses<=0)break;
+      var b=E.startBattle(H,z,boss?z.boss:z.nodes[at],(r()*1e9)|0);while(!b.over)E.act(b,E.autoMove(b));tok--;fights++;
+      if(b.over==="win"){wins++;if(boss){bosses++;at=0}else at++}else break}
+    if(d%7===6)frozen.push(now);
+  }
+  return {bosses:bosses,level:E.progress(frozen).level,win:wins/fights};
+}
+window.sim=function(n){var L=["","Average after four weeks: level, bosses beaten of 4, share of fights won"];
+  [[1,1],[2,1],[2,2],[3,2],[4,2],[2,3],[5,4]].forEach(function(g){[1,.8,.6].forEach(function(p){var a=[0,0,0];for(var i=0;i<n;i++){var s=season(g[0],g[1],p,i*7919+13);a[0]+=s.level;a[1]+=s.bosses;a[2]+=s.win}
+    L.push((g[0]+" strength + "+g[1]+" cardio, does "+Math.round(p*100)+"%").padEnd(42)+(a[0]/n).toFixed(1)+"   "+(a[1]/n).toFixed(1)+"   "+Math.round(100*a[2]/n)+"%")})});
+  ["lift","cardio","rest","food"].forEach(function(sk){var b=0;for(var i=0;i<n;i++)b+=season(3,2,1,i*7919+13,sk).bosses;L.push(("3+2, everything except "+sk).padEnd(42)+"      "+(b/n).toFixed(1))});return L.join("\n")};
+out.push(sim(120));document.getElementById("o").textContent=(fails?fails+" FAILED\n":"ALL PASS\n")+out.join("\n");
+</script>

@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf8><title>Tetherkeep art check</title><body style="margin:0;background:#5b4038"><canvas id=c style="image-rendering:pixelated;width:1000px"></canvas><pre id=o style="color:#fff"></pre>
+<script src="../art.js"></script><script>
+var A=TKArt,g=c.getContext("2d");c.width=500;c.height=380;g.imageSmoothingEnabled=false;var n=0;
+function put(l){var x=(n%16)*31,y=(n/16|0)*31+4;A.drawHero(g,Object.assign({},A.DEFAULT,l),x,y,1.5);n++}
+function row(){n=Math.ceil(n/16)*16}
+c.width=1000;c.height=760;g.imageSmoothingEnabled=false;
+put=function(l){var x=(n%16)*62,y=(n/16|0)*62+4;A.drawHero(g,Object.assign({},A.DEFAULT,l),x,y,3);n++};
+A.OPTIONS.hair.forEach(function(h,i){put({hair:h,hairColor:i%12});put({hair:h,build:"broad",gender:"man",hairColor:(i+5)%12,skin:i%8})});
+A.OPTIONS.armor.forEach(function(a,i){put({armor:a,color:i});put({armor:a,color:i+5,build:"broad",gender:"man",hair:"short"});put({armor:a,color:i+2,head:"helm",hair:"long",trim:1})});row();
+A.OPTIONS.head.forEach(function(a,i){put({head:a,hair:"long",hairColor:4});put({head:a,hair:"curls",hairColor:0,skin:5});put({head:a,hair:"bun",skin:7,armor:"robe",color:8})});row();
+A.OPTIONS.face.forEach(function(a,i){put({face:a,skin:0});put({face:a,skin:6,build:"broad",gender:"man",hair:"buzz",hairColor:0})});row();
+A.OPTIONS.weapon.forEach(function(a,i){put({weapon:a});put({weapon:a,build:"broad",armor:"plate",trim:i})});row();
+A.OPTIONS.skin.forEach(function(a,i){put({skin:i,eyes:i%5})});
+</script>
