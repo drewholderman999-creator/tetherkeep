@@ -14,6 +14,7 @@ Then open http://localhost:8767/
 
 - `engine.js`: rules, scoring, enemies and battles. No page code.
 - `art.js`: the pixel art, including the customizable hero.
+- `finds.js`: daily finds, the weekly campfire, companions and the reminder. `reminders/` holds its calendar files.
 - `app.js`, `style.css`, `index.html`: the screens.
 - `sw.js`, `manifest.webmanifest`, `icons/`: home screen install and offline play.
 - `dev/tests.html`: rule checks and simulated seasons.

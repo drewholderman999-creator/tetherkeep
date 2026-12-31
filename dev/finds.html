@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf8><title>Finds art</title><body style="background:#24151a;color:#fff;font:14px sans-serif"><script src="../engine.js"></script><script src="../art.js"></script><script src="../finds.js"></script><script>
+/* Companions (plain, then fed) and the campfire from 0 to 7 days */
+var F=TetherFinds;F.install(TKArt);
+function add(c,w,t){var d=document.createElement("div");d.style.cssText="display:inline-block;margin:4px;text-align:center";c.style.cssText="width:"+w+"px;image-rendering:pixelated;display:block";d.append(c,t||"");document.body.append(d)}
+[0,3].forEach(function(n){F.PETS.forEach(function(p){add(F.petEl(p.id,n),90,p.name)})});
+[0,1,3,5,7].forEach(function(n){add(F.fireEl(n,{pet:"soot",pets:{soot:n>5?3:0}}),350,n)});
+</script>

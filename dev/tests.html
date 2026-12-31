@@ -1,10 +1,29 @@
 <!doctype html><meta charset=utf8><title>Tetherkeep tests</title><body style="font:14px monospace"><pre id=o></pre>
-<script src="../engine.js"></script><script>
+<script src="../engine.js"></script><script src="../finds.js"></script><script>
 /* Rule checks, then whole made-up seasons for different goals. Prints ALL PASS or the failures. */
 var E=TKEngine,out=[],fails=0;
 function eq(n,a,b){var ok=JSON.stringify(a)===JSON.stringify(b);if(!ok)fails++;out.push((ok?"ok   ":"FAIL ")+n+(ok?"":"  got "+JSON.stringify(a)+" want "+JSON.stringify(b)))}
 function P(a,b,c,d){return {lift:a,cardio:b,rest:c,food:d}}
 var M="2027-01-04",k=function(i){return E.addDays(M,i)};
+/* finds: M is a Monday */
+(function(){
+  var F=TetherFinds,f=F.fresh(),L={},see=function(key,hour){return F.check(f,{E:E,key:key,hour:hour,logged:function(d){return !!L[d]}})};
+  eq("nothing logged, nothing found",[see(k(0),20),f.box],[false,[]]);
+  L[k(0)]=1;eq("a logged day gives one find",[see(k(0),20),see(k(0),21),f.box],[true,false,["find"]]);
+  L[k(1)]=1;eq("yesterday counts before noon",[see(k(2),11),f.box.length],[true,2]);
+  L[k(3)]=1;eq("yesterday is too late after noon",[see(k(4),12),f.box.length],[false,2]);
+  L[k(4)]=1;L[k(5)]=1;see(k(5),20);eq("five days, but no chest before Sunday",f.box.indexOf("chest"),-1);
+  see(k(6),9);eq("chest on Sunday, once",[f.box.filter(function(b){return b==="chest"}).length,see(k(6),10)],[1,false]);
+  f=F.fresh();eq("a chest waits through the next week",[see(k(12),15),f.box],[true,["chest"]]);
+  f=F.fresh();delete L[k(5)];eq("four days is no chest",[see(k(7),15),f.box],[false,[]]);
+  f=F.fresh();for(var i=0,seen={},t=[];i<60;i++){f.box.push("find");var r=F.open(f);t.push(r.t);if(r.t==="page")seen[r.n]=1}
+  eq("60 finds give every page once, the rest treats",[Object.keys(seen).length,f.pages,f.treats,t.slice(0,3)],[F.PAGES.length,F.PAGES.length,60-F.PAGES.length,["page","page","treat"]]);
+  for(i=0,t=[];i<9;i++){f.box.push("chest");t.push(F.open(f))}
+  eq("eight chests, eight companions, then a battle",[Object.keys(f.pets).length,t[8].t],[8,"battle"]);
+  eq("three treats each, no more",[F.feed(f),F.feed(f),F.feed(f),F.feed(f)],[true,true,true,false]);
+  var g=F.clean(JSON.parse(JSON.stringify(f)));eq("clean keeps good data",[g.opened,g.pages,g.treats,g.pet,F.PETS.every(function(p){return g.pets[p.id]===f.pets[p.id]})],[f.opened,f.pages,f.treats,f.pet,true]);
+  eq("clean survives junk",F.clean({days:"x",box:["gold"],pets:{crumb:"9",dragon:3},pet:"dragon",pages:1e9,treats:-4}),Object.assign(F.fresh(),{pages:F.PAGES.length}));
+})();
 /* every plan size: goals match the plan, there is always a free day, and doing the plan scores 100 */
 for(var L=1;L<=5;L++)for(var C=1;C<=4;C++){
   var plan=E.suggestPlan(L,C),g=E.goalsFrom(plan),log={},easy=4;

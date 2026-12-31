@@ -6,7 +6,7 @@ if(q.has("reset")){localStorage.removeItem("tetherkeep-1");localStorage.removeIt
 var v="?"+Math.floor(performance.timeOrigin);
 fetch("../index.html",{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){
   var clock=q.has("today")?'<script>(function(){var R=Date,off=new R("'+q.get("today").replace(/[^\dT:-]/g,"")+'").getTime()-R.now();window.Date=class extends R{constructor(...a){a.length?super(...a):super(R.now()+off)}static now(){return R.now()+off}}})()<\/script>':"";
-  t=t.replace(/(src|href)="((?:engine|art|app|style)\.\w+)"/g,'$1="../$2'+v+'"').replace(/href="(manifest|icons)/g,'href="../$1').replace("<body>","<body>"+clock);
+  t=t.replace(/(src|href)="((?:engine|art|finds|app|style)\.\w+)"/g,'$1="../$2'+v+'"').replace(/href="(manifest|icons)/g,'href="../$1').replace("<body>","<body>"+clock);
   document.open();document.write(t);document.close();
 });
 })();

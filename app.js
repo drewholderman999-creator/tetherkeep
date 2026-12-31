@@ -2,10 +2,10 @@
    in one localStorage entry. Nothing is sent anywhere. */
 (function(root){
 "use strict";
-var E=root.TKEngine,A=root.TKArt,KEY="tetherkeep-1",DRAFT="tetherkeep-draft";
+var E=root.TKEngine,A=root.TKArt,F=null,KEY="tetherkeep-1",DRAFT="tetherkeep-draft";
 var st=null,box=document.getElementById("app");
 /* what the screen is doing; none of this is saved */
-var Q={tab:"log",day:null,adding:false,busy:false,result:null,step:0,draft:null,edit:null,err:null,openDay:null,restore:false,erase:false,backup:false,saveBad:false,copied:""};
+var Q={tab:"log",day:null,adding:false,busy:false,result:null,step:0,draft:null,edit:null,err:null,openDay:null,restore:false,erase:false,backup:false,saveBad:false,copied:"",reveal:null,undo:null,hour:20,story:false};
 var calm=root.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
 var P={};E.PILLARS.forEach(function(p){P[p.id]=p});
 var DAYS=[["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu","Thu"],["fri","Fri"],["sat","Sat"],["sun","Sun"]];
@@ -64,7 +64,7 @@ var DATE=/^\d{4}-\d\d-\d\d$/;
 function clean(x){
   if(!x||typeof x!=="object"||x.v!==1||!x.hero||!x.goals||!x.season||!DATE.test(x.season.start)||!DATE.test(x.created))return null;
   var str=function(v,n){return typeof v==="string"?v.slice(0,n):""},count=function(v,max){v=Math.floor(+v);return v>0?Math.min(v,max):0};
-  var g=x.goals,o={v:1,created:x.created,name:str(x.name,20)||"Hero",hero:A.look(x.hero),muted:x.muted===true,season:{n:count(x.season.n,999)||1,start:x.season.start},next:DATE.test(x.next)?x.next:null,backupAt:DATE.test(x.backupAt)?x.backupAt:null,log:{},history:[],prog:null,fight:null};
+  var g=x.goals,o={v:1,created:x.created,name:str(x.name,20)||"Hero",hero:A.look(x.hero),muted:x.muted===true,season:{n:count(x.season.n,999)||1,start:x.season.start},next:DATE.test(x.next)?x.next:null,backupAt:DATE.test(x.backupAt)?x.backupAt:null,log:{},history:[],prog:null,fight:null,found:F.clean(x.found)};
   o.goals={focus:FOCUS[g.focus]?g.focus:"routine",list:(Array.isArray(g.list)?g.list:[]).slice(0,3).map(function(q){return {t:str(q&&q.t,90),done:!!(q&&q.done)}}).filter(function(q){return q.t}),plan:{},sleepH:[6,6.5,7,7.5,8,8.5,9].indexOf(g.sleepH)>=0?g.sleepH:7,food:g.food==="numbers"&&+g.protein>0&&+g.kcal>=KCAL_MIN?"numbers":"habits",protein:count(g.protein,400)||null,kcal:count(g.kcal,9000)||null};
   DAYS.forEach(function(d){o.goals.plan[d[0]]=(g.plan&&Array.isArray(g.plan[d[0]])?g.plan[d[0]]:[]).filter(function(n){return E.kind(n)!=="none"}).slice(0,2)});
   Object.keys(x.log||{}).forEach(function(k){var d=x.log[k],c={};if(!DATE.test(k)||!d)return;
@@ -91,6 +91,13 @@ function fromCode(t){
 }
 
 /* ---- model ---- */
+function logged(k){return k>=st.created&&k<=today()&&E.dayFacts(k,data()).logged}
+/* what the finds screens need */
+function finds(){
+  return {E:E,f:st.found,key:today(),start:st.created,logged:logged,reveal:Q.reveal,hour:Q.hour,files:"reminders/",storyOpen:Q.story,setStory:function(v){Q.story=v},
+    act:function(fn){fn();SFX.yes();save();refresh(true)},show:function(x){Q.reveal=x;if(x)SFX.win();else SFX.tap();refresh(true)},
+    battle:function(){st.prog.tokens=Math.min(E.BANK,st.prog.tokens+1)},setHour:function(v){Q.hour=v;refresh(true)}};
+}
 function data(){return {log:st.log,plan:st.goals.plan}}
 function model(){
   var key=today();
@@ -110,6 +117,7 @@ function model(){
     for(var i=0;i<7;i++){var k=E.addDays(w,i);if(k>key||k<ph.start||pg.credited.indexOf(k)>=0||!E.dayFacts(k,d).logged)continue;pg.credited.push(k);got++}
   });
   if(got){pg.credited=pg.credited.sort().slice(-21);pg.tokens=Math.min(E.BANK,pg.tokens+got)}
+  if(F.check(st.found,{E:E,key:key,hour:new Date().getHours(),logged:logged}))got++;
   if(got||dirty)save();
   var pr=E.progress(weeks.map(function(w){return w.p})),zones=E.ZONES.filter(function(z){return z.phase===ph.id}),zi=Math.min(pg.bosses.length,zones.length-1),z=zones[zi],at=pg.cleared[z.id]||0;
   var done=ph.id==="practice"?at>=z.nodes.length:pg.bosses.length>=zones.length;
@@ -123,6 +131,7 @@ function paint(c,zone,look,enemy,o){
   function dark(x,w){g.fillStyle="rgba(10,4,6,.4)";g.fillRect(x,A.FLOOR+9,w,5)}
   if(enemy){var s=A.sprite(enemy,o.eflash),w=s.width*3,H=s.height*3,x=Math.round((o.ex||0)+(H>60?130:134)-w/2);dark(x+4,w-8);g.drawImage(s,x,A.FLOOR+12-H-(o.eup||0),w,H)}
   if(look){var hx=10+(o.hx||0);dark(hx+8,44);A.drawHero(g,look,hx,A.FLOOR+12-A.HH*3-(o.hup||0),3,{flash:o.hflash,guard:o.guard,swing:o.swing})}
+  if(look&&st)F.drawPet(g,st.found,72,A.FLOOR+12,o.eup?1:0)
 }
 function sceneEl(zone,look,enemy){var c=document.createElement("canvas");c.width=A.W;c.height=A.H;c.setAttribute("aria-hidden","true");paint(c,zone,look,enemy,{});return c}
 function enemyEl(id){var s=A.sprite(id),c=document.createElement("canvas");c.width=s.width;c.height=s.height;c.getContext("2d").drawImage(s,0,0);c.setAttribute("aria-hidden","true");return c}
@@ -255,7 +264,24 @@ function torches(){var a=[];for(var i=0;i<E.BANK;i++)a.push(h(i<st.prog.tokens?"
 function foodNames(){var g=st.goals;return g.food==="numbers"?["Protein, "+num(g.protein)+" g or more","Calories, "+num(g.kcal-150)+" to "+num(g.kcal+150)]:["Protein with every meal","Regular meals, none skipped"]}
 
 /* ---- log ---- */
-function putDay(key,fn){var d=st.log[key]||(st.log[key]={});fn(d);if(d.w&&!Object.keys(d.w).length)delete d.w;if(!Object.keys(d).length)delete st.log[key];save();refresh(true)}
+/* "Went to plan" fills in whatever hasn't been answered yet, and can be taken back. */
+function planLeft(key){
+  var d=st.log[key]||{},w=d.w||{},names=E.planned(key,data()),any=Object.keys(w).length,fn=foodNames(),out=[];
+  names.forEach(function(n){if(!w[n])out.push({w:n,text:n+" done"})});
+  if(!names.length&&!any&&typeof d.rest!=="boolean")out.push({f:"rest",text:"a full rest day"});
+  if(typeof d.sleep!=="boolean")out.push({f:"sleep",text:st.goals.sleepH+" hours in bed"});
+  var food=["f1","f2"].filter(function(f){return typeof d[f]!=="boolean"});
+  if(food.length===2)out.push({f:"f1",text:st.goals.food==="numbers"?"both food targets":"both food habits"},{f:"f2"});
+  else if(food.length)out.push({f:food[0],text:fn[food[0]==="f1"?0:1].replace(/,.*/,"").toLowerCase()});
+  return out;
+}
+function planBox(key){
+  var left=planLeft(key),u=Q.undo&&Q.undo.key===key?Q.undo:null,t=left.map(function(x){return x.text}).filter(Boolean);
+  if(u)return h("div.plan",{},h("p",{role:"status"},"Filled in. Change anything that was different.",h("button.plain",{type:"button","data-k":"plan",on:function(){SFX.tap();Q.undo=null;putDay(key,function(d){u.left.forEach(function(x){if(x.f)delete d[x.f];else if(d.w)delete d.w[x.w]})})}},"Undo")));
+  if(!left.length)return h("div.plan",{},h("p.dim",{},"This day is all filled in."));
+  return h("div.plan",{},h("button",{type:"button","data-k":"plan",on:function(){SFX.yes();Q.undo={key:key,left:left};putDay(key,function(d){left.forEach(function(x){if(x.f)d[x.f]=true;else(d.w=d.w||{})[x.w]="done"})},true)}},(key===today()?"Today":"This day")+" went to plan",h("small",{},"Fills in "+(t.length>1?t.slice(0,-1).join(", ")+" and "+t[t.length-1]:t[0]))));
+}
+function putDay(key,fn,keepUndo){if(!keepUndo)Q.undo=null;var d=st.log[key]||(st.log[key]={});fn(d);if(d.w&&!Object.keys(d.w).length)delete d.w;if(!Object.keys(d).length)delete st.log[key];save();refresh(true)}
 function flagRow(key,c,name,field,note){
   var d=st.log[key]||{},v=d[field];
   return h("div.q",{c:c},h("div",{},h("div.nm",{},name),note&&h("div.note",{},note)),h("div.seg",{c:c},[[true,"Yes"],[false,"No"]].map(function(o){
@@ -276,10 +302,11 @@ function logScreen(M){
   return [h("h1",{},key===M.key?"Today":longDay(key)),
     M.ph.id==="practice"&&h("p.dim",{},"Practice until "+longDay(M.ph.end)+". Season 1 starts the next day with a clean slate."),
     M.open.length>1&&h("div.seg",{},M.open.map(function(x,i){return h("button",{type:"button","data-k":"wk"+i,"aria-pressed":String(x===week),on:function(){Q.day=i===0?E.addDays(x,6):M.key;SFX.tap();refresh(true)}},i===0?"Last week (closes tonight)":"This week")})),
-    strip,h("div.rows",{},rows),
+    strip,planBox(key),h("div.rows",{},rows),
     E.addDays(st.backupAt||st.created,14)<=M.key&&h("p.note",{},"It's been two weeks without a backup. Make a code at the bottom of the Hero screen, so a lost phone doesn't take "+st.name+" with it."),
     Q.adding?h("div",{},h("p.note",{},"What did you do? It's logged as done."),E.WORKOUTS.map(function(grp){return h("div.chips",{c:grp[0]},grp[1].filter(function(n){return names.indexOf(n)<0}).map(function(n){return h("button",{type:"button","data-k":"add"+n,on:function(){Q.adding=false;SFX.yes();putDay(key,function(d){(d.w=d.w||{})[n]="done"})}},n)}))}),h("button.plain",{type:"button",on:function(){Q.adding=false;refresh(true)}},"Cancel"))
       :h("div",{},h("button.plain",{type:"button","data-k":"add",on:function(){Q.adding=true;refresh(true)}},"Add another workout")),
+    F.foundBox(h,finds()),F.fireBox(h,finds()),
     h("section.stack",{},h("div.line",{},h("h2",{},"Week of "+short(week)),h("span",{},num(E.weekXp(W.p))+" of 600 XP")),bars(W.p),
       h("p.note",{},E.lowest(W.p)>=100?"All four are full. Nothing more to earn this week, so recover.":low.habit+" is lowest and counts extra. "+unit(low.id,M.g)+(E.lowest(W.p)<E.GATE?" Get all four past the 50 mark to earn a boss key.":" You have this week's boss key.")))];
 }
@@ -320,6 +347,7 @@ function heroScreen(M){
     h("div.row2",{},link("Change look","body"),link("Change gear","gear")),
     h("section.stack",{},h("h2",{},"Goals"),h("p.dim",{},FOCUS[st.goals.focus].name),st.goals.list.map(function(q,i){return h("div.goal",{},h("button",{type:"button","data-k":"g"+i,"aria-pressed":String(q.done),"aria-label":"Reached: "+q.t,on:function(){q.done=!q.done;SFX[q.done?"win":"tap"]();save();refresh(true)}},q.done?"✓":""),h("span",{},q.t))}),
       h("div.row2",{},link("Edit goals","goals"),link("Edit schedule","week"),link("Edit sleep and food","food"))),
+    F.petBox(h,finds()),F.storyBox(h,finds()),
     h("section",{},E.PILLARS.map(function(x){return h("div.stat",{c:x.id},h("b",{},x.stat),h("div.note",{},gives[x.id]+(p.bank[x.id]?". "+p.bank[x.id]+" more banked until "+low.habit.toLowerCase()+" catches up":"")),h("div.v",{},p.stats[x.id]))})),
     h("section.stack",{},h("h2",{},"Skills"),h("table",{},E.PERKS.map(function(k){return h("tr",{},h("td",{},h("b",{},k.name),h("div.note",{},k.text)),h("td",{},p.level>=k.level?"Learned":"Level "+k.level))}))),
     h("section.stack",{},h("h2",{},"How points work"),h("p.note",{},"Every 25 points raises a stat by 1. No stat can sit more than 3 above your lowest."),
@@ -327,7 +355,7 @@ function heroScreen(M){
       h("p.note",{},"Weekly XP is your total plus twice your lowest habit. Your weight never affects the game.")),
     h("section.stack",{},h("h2",{},"Weeks"),h("table",{},h("tr",{},h("th",{},"Week of"),h("th",{},"XP")),M.weeks.slice().reverse().map(function(w){return h("tr",{},h("td",{},short(w.week)+(w.open?" (open)":""),h("div.note",{},E.PILLARS.map(function(x){return x.habit+" "+w.p[x.id]}).join(", "))),h("td",{},num(E.weekXp(w.p))))})),
       st.history.map(function(s){return h("p.note",{},"Season "+s.n+": level "+s.level+", "+s.bosses+" of 4 bosses")})),
-    backupBox(),
+    F.reminderBox(h,finds()),backupBox(),
     h("div.row2",{},h("button",{type:"button","data-k":"mute",on:function(){st.muted=!st.muted;save();SFX.yes();refresh(true)}},st.muted?"Turn sound on":"Turn sound off"),!Q.erase&&h("button",{type:"button","data-k":"erase",on:function(){Q.erase=true;refresh(true)}},"Erase everything")),
     Q.erase&&h("div.lock",{},h("p",{},"This deletes "+st.name+" and every log on this device. It can't be undone without a backup code."),h("div.row2",{},h("button.go",{type:"button","data-k":"reallyErase",on:function(){write(KEY,null);write(DRAFT,null);st=null;Q.erase=false;Q.tab="log";refresh();scrollTo(0,0)}},"Erase"),h("button",{type:"button",on:function(){Q.erase=false;refresh(true)}},"Keep playing")))];
 }
@@ -430,7 +458,7 @@ function play(m){
 
 /* ---- page ---- */
 function tabs(){return h("nav.tabs",{"aria-label":"Game"},h("div",{},[["log","Log"],["map","Fight"],["hero","Hero"]].map(function(t){
-  return h("button",{type:"button","data-k":"tab"+t[0],"aria-current":Q.tab===t[0]?"page":null,on:function(){Q.tab=t[0];Q.adding=Q.erase=Q.backup=false;SFX.tap();refresh();scrollTo(0,0)}},t[1])})))}
+  return h("button",{type:"button","data-k":"tab"+t[0],"aria-current":Q.tab===t[0]?"page":null,on:function(){Q.tab=t[0];Q.adding=Q.erase=Q.backup=false;Q.reveal=Q.undo=null;SFX.tap();refresh();scrollTo(0,0)}},t[1])})))}
 /* keep: stay where the player is on the page, and keep focus on the same control */
 function refresh(keep){
   if(Q.busy)return;
@@ -448,6 +476,8 @@ function refresh(keep){
   if(keep)scrollTo(0,y);
   if(fk){var n=[].filter.call(box.querySelectorAll("[data-k],[id]"),function(x){return (x.dataset.k||x.id)===fk})[0];if(n)n.focus({preventScroll:true})}
 }
+function boot(){
+F=root.TetherFinds;F.install(A);
 st=clean(read(KEY));
 (function(){var raw=read(KEY);if(st&&raw&&raw.fight&&raw.fight.b&&E.ENEMIES[raw.fight.b.enemy]&&!raw.fight.b.over)st.fight=raw.fight})();
 var shownDay=today();
@@ -456,5 +486,8 @@ setInterval(wake,30000);document.addEventListener("visibilitychange",function(){
 addEventListener("storage",function(e){if(e.key===KEY&&!Q.busy&&!Q.fighting){st=clean(read(KEY));refresh(true)}}); // another tab saved
 if("serviceWorker" in navigator&&location.protocol!=="file:"&&!/\/dev\//.test(location.pathname))navigator.serviceWorker.register("sw.js").catch(function(){});
 refresh();
+}
+/* A page kept from before finds.js existed can still load this file, so fetch it if it's missing. */
+if(root.TetherFinds)boot();else{var late=document.createElement("script");late.src="finds.js";late.onload=boot;document.body.appendChild(late)}
 root.Tetherkeep={state:function(){return st},ui:Q,toCode:toCode,fromCode:fromCode};
 })(window);
